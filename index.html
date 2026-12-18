@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Oracle</title>
+<style>
+  :root { --gold:#e8c672; --ink:#f3ecdc; --dim:#9a8f7a; --bg1:#120c1f; --bg2:#05030a; }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    background: radial-gradient(ellipse at 50% 20%, #2a1a45 0%, var(--bg1) 45%, var(--bg2) 100%);
+    display:flex; justify-content:center; padding:32px 16px;
+  }
+  main { width:100%; max-width:560px; text-align:center; }
+  .orb {
+    width:120px; height:120px; margin:0 auto 18px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #fff8 0%, #a88bd8 20%, #4b2d7a 60%, #1a0e2e 100%);
+    box-shadow: 0 0 40px #7a5bb5aa, inset 0 0 30px #0008;
+    animation: float 4s ease-in-out infinite;
+  }
+  .orb.thinking { animation: float 4s ease-in-out infinite, pulse .6s ease-in-out infinite alternate; }
+  @keyframes float { 50% { transform: translateY(-8px); } }
+  @keyframes pulse { to { box-shadow: 0 0 90px #c9a8ffee, inset 0 0 30px #0008; filter:brightness(1.4); } }
+  h1 { font-weight:normal; letter-spacing:.25em; color:var(--gold); margin:0 0 4px; font-size:28px; }
+  .sub { color:var(--dim); font-style:italic; margin:0 0 28px; }
+  label { display:block; text-align:left; color:var(--dim); font-size:14px; margin:18px 0 6px; letter-spacing:.05em; }
+  input {
+    width:100%; padding:12px 14px; font:inherit; font-size:17px; color:var(--ink);
+    background:#0006; border:1px solid #e8c67244; border-radius:8px; outline:none;
+  }
+  input:focus { border-color:var(--gold); box-shadow:0 0 0 3px #e8c67222; }
+  .opts { display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center; }
+  .opts span { color:var(--gold); font-size:18px; width:22px; }
+  button {
+    margin-top:26px; padding:14px 34px; font:inherit; font-size:18px; letter-spacing:.15em;
+    color:#1a0e2e; background:linear-gradient(#f5dc94, #c9a24a); border:0; border-radius:40px; cursor:pointer;
+  }
+  button:hover { filter:brightness(1.1); }
+  #reveal { min-height:110px; margin-top:28px; }
+  .answer { font-size:64px; color:var(--gold); text-shadow:0 0 24px #e8c672aa; opacity:0; transition:opacity 1.5s; }
+  .answer.show { opacity:1; }
+  .answer-text { font-size:20px; font-style:italic; opacity:0; transition:opacity 1.5s .6s; }
+  .answer-text.show { opacity:1; }
+  .msg { color:var(--dim); font-style:italic; }
+  .again { background:none; color:var(--dim); font-size:14px; padding:8px; margin-top:20px; letter-spacing:.05em; text-decoration:underline; }
+</style>
+</head>
+<body>
+<main>
+  <div class="orb" id="orb"></div>
+  <h1>THE ORACLE</h1>
+  <p class="sub">Ask, and the answer shall be revealed.</p>
+
+  <label for="petition">Summon the Oracle</label>
+  <input id="petition" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+         placeholder="Oracle, please answer the following question...">
+
+  <label for="question">Your question</label>
+  <input id="question" autocomplete="off" placeholder="Type the question here">
+
+  <label>The choices</label>
+  <div class="opts">
+    <span>A</span><input class="opt" autocomplete="off">
+    <span>B</span><input class="opt" autocomplete="off">
+    <span>C</span><input class="opt" autocomplete="off">
+    <span>D</span><input class="opt" autocomplete="off">
+  </div>
+
+  <button id="ask">ASK</button>
+  <div id="reveal"></div>
+</main>
+
+<script>
+  const PHRASE = "Oracle, please answer the following question:";
+  const TOGGLE = ".";
+  const petition = document.getElementById("petition");
+  let shown = "";        // what the audience sees
+  let secret = "";       // what was really typed while in secret mode
+  let secretMode = false;
+  let phraseIdx = 0;
+
+  function render() { petition.value = shown; petition.setSelectionRange(shown.length, shown.length); }
+
+  function typeChar(ch) {
+    // "." as the very first key starts secret mode; "." again ends it.
+    // Either way the screen shows the next letter of the phrase, so it looks like normal typing.
+    if (ch === TOGGLE && (secretMode || shown.length === 0)) {
+      if (!secretMode) { secretMode = true; secret = ""; phraseIdx = 0; }
+      else secretMode = false;
+      shown += PHRASE[phraseIdx++] || "";
+      return render();
+    }
+    if (secretMode) {
+      secret += ch;
+      shown += PHRASE[phraseIdx++] || "";
+    } else if (phraseIdx > 0 && phraseIdx < PHRASE.length) {
+      shown += PHRASE[phraseIdx++];   // finish the phrase whatever key is pressed
+    } else {
+      shown += ch;
+    }
+    render();
+  }
+
+  function backspace() {
+    if (!shown.length) return;
+    shown = shown.slice(0, -1);
+    if (secretMode) secret = secret.slice(0, -1);
+    if (phraseIdx > shown.length) phraseIdx = shown.length;
+    if (!shown.length) { secretMode = false; secret = ""; phraseIdx = 0; }
+    render();
+  }
+
+  // beforeinput works with phone keyboards as well as desktop ones.
+  petition.addEventListener("beforeinput", e => {
+    e.preventDefault();
+    if (e.inputType.startsWith("delete")) return backspace();
+    if (e.inputType === "insertLineBreak") return;
+    for (const ch of (e.data || "")) typeChar(ch);
+  });
+  petition.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("question").focus(); } });
+
+  function secretAnswer() {
+    const m = secret.toUpperCase().match(/[A-D1-4]/);
+    if (!m) return null;
+    return "1234".includes(m[0]) ? "ABCD"["1234".indexOf(m[0])] : m[0];
+  }
+
+  const reveal = document.getElementById("reveal");
+  const orb = document.getElementById("orb");
+
+  document.getElementById("ask").addEventListener("click", () => {
+    const q = document.getElementById("question").value.trim();
+    const opts = [...document.querySelectorAll(".opt")].map(i => i.value.trim());
+    reveal.innerHTML = "";
+    if (!shown.trim()) { reveal.innerHTML = '<p class="msg">The Oracle must first be summoned.</p>'; return; }
+    if (!q) { reveal.innerHTML = '<p class="msg">The Oracle awaits your question.</p>'; return; }
+    const letter = secretAnswer();
+    orb.classList.add("thinking");
+    reveal.innerHTML = '<p class="msg">The Oracle is consulting the spirits...</p>';
+    setTimeout(() => {
+      orb.classList.remove("thinking");
+      if (!letter) { reveal.innerHTML = '<p class="msg">The spirits are clouded. Summon the Oracle again, with more respect.</p>'; addAgain(); return; }
+      const text = opts["ABCD".indexOf(letter)];
+      reveal.innerHTML = `<div class="answer">${letter}</div>` + (text ? `<div class="answer-text"></div>` : "");
+      if (text) reveal.querySelector(".answer-text").textContent = text;
+      requestAnimationFrame(() => reveal.querySelectorAll(".answer, .answer-text").forEach(el => el.classList.add("show")));
+      addAgain();
+    }, 3200);
+  });
+
+  function addAgain() {
+    const b = document.createElement("button");
+    b.className = "again"; b.textContent = "Ask another question";
+    b.onclick = () => {
+      shown = ""; secret = ""; secretMode = false; phraseIdx = 0; render();
+      document.querySelectorAll("input").forEach(i => i.value = "");
+      reveal.innerHTML = ""; petition.focus();
+    };
+    reveal.appendChild(b);
+  }
+</script>
+</body>
+</html>
